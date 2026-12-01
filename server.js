@@ -13,6 +13,9 @@ const https = require("https");
 const url = require("url");
 const config = require("./src/config");
 
+const { cekApiKey } = require("./src/auth/apiKey");
+const { login } = require("./src/auth/login");
+
 const { graphql } = require("graphql");
 const { schema, root } = require("./src/graphql/schema");
 
@@ -141,6 +144,30 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
+    
+        // =====================================
+    // LOGIN
+    // POST /login
+    // =====================================
+
+    if (pathname === "/login" && method === "POST") {
+      if (!cekApiKey(req)) {
+        return send(401, {
+          message: "API key tidak ada atau salah"
+        });
+      }
+
+      const payload = await readBody(req);
+      const hasil = login(payload.username, payload.password);
+
+      if (!hasil) {
+        return send(401, {
+          message: "Username atau password salah"
+        });
+      }
+
+      return send(200, hasil);
+    }
 
     // =====================================
     // GRAPHQL
