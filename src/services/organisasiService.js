@@ -1,4 +1,3 @@
-
 const fs = require("fs");
 const path = require("path");
 
@@ -32,6 +31,11 @@ function getOrganisasiById(id) {
     return getOrganisasi().find(
         organisasi => String(organisasi.id) === String(id)
     );
+}
+
+// ID berikutnya = ID terbesar yang ada + 1
+function generateId(items) {
+    return items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
 }
 
 // Validasi input organisasi
@@ -69,7 +73,7 @@ function createOrganisasi(input) {
     const organisasi = getOrganisasi();
 
     const newOrganisasi = {
-        id: Date.now(),
+        id: generateId(organisasi),
         nama_organisasi: input.nama_organisasi.trim(),
         fakultas: input.fakultas.trim(),
         universitas: input.universitas
