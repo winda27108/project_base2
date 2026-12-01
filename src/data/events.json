@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1795694555694,
+    "nama_event": "Seminar Teknologi Informatika",
+    "lokasi_kota": "Palu",
+    "tanggal": "2026-12-10",
+    "organisasi_id": 1,
+    "cuaca": {
+      "temp": 25.38,
+      "condition": "light rain",
+      "humidity": 97
+    },
+    "rekomendasi": "Siapkan jas hujan atau payung!"
+  },
+  {
+    "id": 1795695927001,
+    "nama_event": "Workshop Pemrograman",
+    "lokasi_kota": "Palu",
+    "tanggal": "2026-12-20",
+    "organisasi_id": 1,
+    "cuaca": null,
+    "rekomendasi": "Data cuaca belum tersedia."
+  },
+  {
+    "id": 1795696623884,
+    "nama_event": "Workshop Jaringan Komputer",
+    "lokasi_kota": "Palu",
+    "tanggal": "2026-12-25",
+    "organisasi_id": 1,
+    "cuaca": null,
+    "rekomendasi": "Data cuaca belum tersedia."
+  },
+  {
+    "id": 1795697300828,
+    "nama_event": "Seminar Keamanan Jaringan",
+    "lokasi_kota": "Palu",
+    "tanggal": "2026-12-28",
+    "organisasi_id": 1,
+    "cuaca": {
+      "temp": 25.2,
+      "condition": "overcast clouds",
+      "humidity": 97
+    },
+    "rekomendasi": "Cuaca mendukung untuk kegiatan outdoor."
+  },
+  {
+    "id": 1795698346838,
+    "nama_event": "Seminar Keamanan Jaringan",
+    "lokasi_kota": "Palu",
+    "tanggal": "2026-12-28",
+    "organisasi_id": 1,
+    "cuaca": {
+      "temp": 25.2,
+      "condition": "overcast clouds",
+      "humidity": 97
+    },
+    "rekomendasi": "Cuaca mendukung untuk kegiatan outdoor."
+  },
+  {
+    "id": 1796106122688,
+    "nama_event": "Pelatihan Web Development",
+    "lokasi_kota": "Palu",
+    "tanggal": "2026-12-30",
+    "organisasi_id": 1,
+    "cuaca": {
+      "temp": 30.73,
+      "condition": "light rain",
+      "humidity": 77
+    },
+    "rekomendasi": "Siapkan jas hujan atau payung!"
+  }
+]

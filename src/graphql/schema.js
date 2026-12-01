@@ -1,33 +1,101 @@
-const { buildSchema } = require('graphql');
 
-module.exports = buildSchema(`
-  type Organisasi {
-    id: ID!
-    nama: String!
-    fakultas: String
-    events: [Event]
-  }
+const { buildSchema } = require("graphql");
 
+const {
+  getEvents,
+  getOrganisasi,
+  getEventById,
+  getOrganisasiById,
+  createEvent
+} = require("../services/eventService");
+
+// Definisi tipe data GraphQL
+const schema = buildSchema(`
   type Event {
     id: ID!
     nama_event: String!
-    tanggal: String
-    lokasi_kota: String
+    lokasi_kota: String!
+    tanggal: String!
+    organisasi_id: ID
+    cuaca: Weather
+    rekomendasi: String
     organisasi: Organisasi
   }
 
+  type Weather {
+    temp: Float
+    condition: String
+    humidity: Int
+  }
+
+  type Organisasi {
+    id: ID!
+    nama_organisasi: String!
+    fakultas: String!
+    universitas: String
+    events: [Event!]!
+  }
+
   type Query {
-    events: [Event]
+    events: [Event!]!
     event(id: ID!): Event
-    organisasiList: [Organisasi]
+    organisasi: [Organisasi!]!
+    organisasiById(id: ID!): Organisasi
   }
 
   type Mutation {
-    createEvent(
+    addEvent(
       nama_event: String!
-      tanggal: String!
       lokasi_kota: String!
-      organisasi_id: ID!
-    ): Event
+      tanggal: String!
+      organisasi_id: ID
+    ): Event!
   }
 `);
+
+// Menghubungkan kegiatan dengan organisasi
+function attachEventOrganization(event) {
+  if (!event) return null;
+
+  return {
+    ...event,
+    organisasi: () => getOrganisasiById(event.organisasi_id)
+  };
+}
+
+// Menghubungkan organisasi dengan kegiatan
+function attachOrganizationEvents(org) {
+  if (!org) return null;
+
+  return {
+    ...org,
+    events: () =>
+      getEvents()
+        .filter(event =>
+          String(event.organisasi_id) === String(org.id)
+        )
+        .map(attachEventOrganization)
+  };
+}
+
+// Resolver GraphQL
+const root = {
+  events: () => getEvents().map(attachEventOrganization),
+
+  event: ({ id }) =>
+    attachEventOrganization(getEventById(id)),
+
+  organisasi: () =>
+    getOrganisasi().map(attachOrganizationEvents),
+
+  organisasiById: ({ id }) =>
+    attachOrganizationEvents(getOrganisasiById(id)),
+
+  addEvent: (args) =>
+    attachEventOrganization(createEvent(args))
+};
+
+module.exports = {
+  schema,
+  root
+};
