@@ -146,6 +146,8 @@ const server = http.createServer(async (req, res) => {
 
   try {
 
+    // Keamanan API: Autentikasi API Key, Token Bearer, dan Otorisasi Role
+
         // =====================================
     // LOGIN
     // POST /login
