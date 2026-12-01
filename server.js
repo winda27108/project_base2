@@ -151,7 +151,7 @@ const server = http.createServer(async (req, res) => {
 
     // Keamanan API: Autentikasi API Key, Token Bearer, dan Otorisasi Role
 
-        // =====================================
+    // =====================================
     // LOGIN
     // POST /login
     // =====================================
@@ -273,17 +273,13 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "POST") {
-         const auth = authorize(req, ["admin", "panitia"]);
+      const auth = authorize(req, ["admin", "panitia"]);
 
-   if (!auth.ok) {
-     return kirimError(res, auth.status, auth.message);
-   }
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
 
       const payload = await readBody(req);
-
-      let weatherData = null;
-      let rekomendasi = "Data cuaca belum tersedia.";
-
       try {
         validateEventInput(payload);
       } catch (error) {
@@ -292,31 +288,35 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (API_KEY) {
-        try {
-         const cuaca = await getForecast(payload.lokasi_kota, payload.tanggal);
-         const hari_libur = await getHoliday(payload.tanggal);
-         const event = {
-            cuaca: cuaca,
-            hari_libur: hari_libur,
-};
-        
-          rekomendasi = weatherData.condition.includes("rain")
-            ? "Siapkan jas hujan atau payung!"
-            : "Cuaca mendukung untuk kegiatan outdoor.";
+      // Public API: tidak pernah melempar error, selalu mengembalikan objek
+      const cuacaBaru = await getForecast(payload.lokasi_kota, payload.tanggal);
+      const hariLibur = await getHoliday(payload.tanggal);
 
-        } catch (error) {
-          return send(502, {
-            message: "Gagal mengambil data OpenWeather",
-            detail: error.message
-          });
-        }
+      let rekomendasi = "Data cuaca belum tersedia.";
+      let weatherData = null;
+
+      if (cuacaBaru.tersedia) {
+        // Bentuk lama /v1 dipertahankan: temp, condition, humidity
+        weatherData = {
+          temp: cuacaBaru.suhu,
+          condition: cuacaBaru.kondisi,
+          humidity: cuacaBaru.kelembapan
+        };
+
+        rekomendasi = cuacaBaru.kondisi.includes("hujan")
+          ? "Siapkan jas hujan atau payung!"
+          : "Cuaca mendukung untuk kegiatan outdoor.";
+      }
+
+      if (hariLibur.tersedia && hariLibur.libur) {
+        rekomendasi += ` Perhatian: tanggal ini hari libur (${hariLibur.nama}).`;
       }
 
       try {
         const newEvent = createEvent(payload, {
           cuaca: weatherData,
-          rekomendasi: rekomendasi
+          rekomendasi: rekomendasi,
+          hari_libur: hariLibur
         });
 
         return send(201, {
@@ -336,11 +336,11 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "PUT") {
-         const auth = authorize(req, ["admin", "panitia"]);
+      const auth = authorize(req, ["admin", "panitia"]);
 
-   if (!auth.ok) {
-     return kirimError(res, auth.status, auth.message);
-   }
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
 
       const id = parsedUrl.query.id;
 
@@ -377,9 +377,9 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/v1/events" && method === "DELETE") {
       const auth = authorize(req, ["admin"]);
 
-if (!auth.ok) {
-  return kirimError(res, auth.status, auth.message);
-}
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -413,9 +413,9 @@ if (!auth.ok) {
     if (pathname === "/v1/organisasi" && method === "GET") {
       const auth = authorize(req, ["admin", "panitia"]);
 
-if (!auth.ok) {
-  return kirimError(res, auth.status, auth.message);
-}
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
       const id = parsedUrl.query.id;
 
       if (id) {
@@ -437,7 +437,7 @@ if (!auth.ok) {
     // POST /v1/organisasi
     // =====================================
 
-     if (pathname === "/v1/organisasi" && method === "POST") {
+    if (pathname === "/v1/organisasi" && method === "POST") {
       const auth = authorize(req, ["admin"]);
 
       if (!auth.ok) {
@@ -468,9 +468,9 @@ if (!auth.ok) {
     if (pathname === "/v1/organisasi" && method === "PUT") {
       const auth = authorize(req, ["admin"]);
 
-if (!auth.ok) {
-  return kirimError(res, auth.status, auth.message);
-}
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -506,9 +506,9 @@ if (!auth.ok) {
     if (pathname === "/v1/organisasi" && method === "DELETE") {
       const auth = authorize(req, ["admin"]);
 
-if (!auth.ok) {
-  return kirimError(res, auth.status, auth.message);
-}
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
       const id = parsedUrl.query.id;
 
       if (!id) {
