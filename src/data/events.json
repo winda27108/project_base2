@@ -44,19 +44,6 @@
     "rekomendasi": "Cuaca mendukung untuk kegiatan outdoor."
   },
   {
-    "id": 1795698346838,
-    "nama_event": "Seminar Keamanan Jaringan",
-    "lokasi_kota": "Palu",
-    "tanggal": "2026-12-28",
-    "organisasi_id": 1,
-    "cuaca": {
-      "temp": 25.2,
-      "condition": "overcast clouds",
-      "humidity": 97
-    },
-    "rekomendasi": "Cuaca mendukung untuk kegiatan outdoor."
-  },
-  {
     "id": 1796106122688,
     "nama_event": "Pelatihan Web Development",
     "lokasi_kota": "Palu",

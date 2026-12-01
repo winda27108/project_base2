@@ -1,5 +1,4 @@
-﻿
-const fs = require("fs");
+﻿const fs = require("fs");
 const path = require("path");
 
 const EVENTS_FILE = path.join(__dirname, "..", "data", "events.json");
@@ -38,6 +37,18 @@ function getOrganisasiById(id) {
     );
 }
 
+// Cek format YYYY-MM-DD dan tanggalnya benar-benar ada di kalender
+function isValidDate(str) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    const d = new Date(str + "T00:00:00Z");
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
+}
+
+// ID berikutnya = ID terbesar yang ada + 1
+function generateId(items) {
+    return items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+}
+
 // Validasi input event
 function validateEventInput(input) {
     if (
@@ -51,6 +62,12 @@ function validateEventInput(input) {
     ) {
         throw new Error(
             "nama_event, lokasi_kota, dan tanggal wajib diisi dengan benar"
+        );
+    }
+
+    if (!isValidDate(input.tanggal.trim())) {
+        throw new Error(
+            "Format tanggal harus YYYY-MM-DD dan harus tanggal yang valid"
         );
     }
 
@@ -71,10 +88,10 @@ function createEvent(input, extraData = {}) {
     const events = getEvents();
 
     const newEvent = {
-        id: Date.now(),
+        id: generateId(events),
         nama_event: input.nama_event.trim(),
         lokasi_kota: input.lokasi_kota.trim(),
-        tanggal: input.tanggal,
+        tanggal: input.tanggal.trim(),
         organisasi_id:
             input.organisasi_id !== undefined &&
             input.organisasi_id !== null &&
@@ -114,6 +131,7 @@ function updateEvent(id, input) {
     const updatedEvent = {
         ...updatedInput,
         id: events[index].id,
+        tanggal: updatedInput.tanggal.trim(),
         organisasi_id:
             updatedInput.organisasi_id !== undefined &&
             updatedInput.organisasi_id !== null &&
