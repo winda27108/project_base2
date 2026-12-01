@@ -6,3 +6,35 @@ info:
 servers:
   - url: http://localhost:3000
 paths: {}
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    EventV2:
+      type: object
+      properties:
+        id:
+          type: integer
+        judul:
+          type: string
+        tanggal:
+          type: string
+          format: date
+        lokasi:
+          type: object
+          properties:
+            kota:
+              type: string
+            venue:
+              type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
