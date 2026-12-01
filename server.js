@@ -135,6 +135,11 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader("Content-Type", "application/json");
 
+  if (pathname.startsWith("/v1/")) {
+  res.setHeader("Deprecation", "true");
+  res.setHeader("Sunset", "Wed, 31 Dec 2026 23:59:59 GMT");
+}
+
   function send(statusCode, data) {
     res.writeHead(statusCode);
     res.end(JSON.stringify(data));
