@@ -1,3 +1,4 @@
+
 console.log("=== SERVER REKAYASA API KELOMPOK 4 ===");
 console.log("Anggota:");
 console.log("1. Winda Tessalonika       F5512520088");
@@ -7,151 +8,491 @@ console.log("4. Dian Abdillah Melosovic F5512530112");
 console.log("5. Habibi                  F5512530113");
 console.log("====================================");
 
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const url = require('url');
-const config = require('./src/config');
+const http = require("http");
+const https = require("https");
+const url = require("url");
+const config = require("./src/config");
 
-const API_KEY = config.openWeatherKey;
-const FILE_PATH = path.join(__dirname, 'events.json');
+const { graphql } = require("graphql");
+const { schema, root } = require("./src/graphql/schema");
 
-// Inisialisasi file JSON jika belum ada
-if (!fs.existsSync(FILE_PATH)) {
-  fs.writeFileSync(FILE_PATH, JSON.stringify([], null, 2));
-}
+const {
+  createEvent,
+  getEvents,
+  getEventById,
+  getOrganisasi,
+  getOrganisasiById,
+  validateEventInput,
+  updateEvent,
+  deleteEvent
+} = require("./src/services/eventService");
 
-// Helper untuk membaca file JSON
-function readData() {
-  const raw = fs.readFileSync(FILE_PATH);
-  return JSON.parse(raw);
-}
+const {
+  createOrganisasi,
+  updateOrganisasi,
+  deleteOrganisasi
+} = require("./src/services/organisasiService");
 
-// Helper untuk menulis file JSON
-function writeData(data) {
-  fs.writeFileSync(FILE_PATH, JSON.stringify(data, null, 2));
-}
+const API_KEY = config.OPENWEATHER_KEY;
+const PORT = config.PORT || 3000;
 
-// Fungsi memanggil OpenWeather API dari Server
-function fetchWeather(city) {
+// =====================================
+// MEMBACA REQUEST BODY
+// =====================================
+
+function readBody(req) {
   return new Promise((resolve, reject) => {
-    const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${config.OPENWEATHER_KEY}&units=metric`;
-    
-    http.get(weatherUrl, (res) => {
-      let body = '';
-      res.on('data', chunk => body += chunk);
-      res.on('end', () => {
-        if (res.statusCode === 200) {
-          const parsed = JSON.parse(body);
-          resolve({
-            temp: parsed.main.temp,
-            condition: parsed.weather[0].description,
-            humidity: parsed.main.humidity
-          });
-        } else {
-          reject(new Error('Kota tidak ditemukan pada OpenWeather API'));
+    let body = "";
+
+    req.on("data", chunk => {
+      body += chunk;
+
+      if (body.length > 1000000) {
+        reject(new Error("Ukuran data terlalu besar"));
+        req.destroy();
+      }
+    });
+
+    req.on("end", () => {
+      try {
+        if (!body.trim()) {
+          return reject(new Error("Request body wajib diisi"));
         }
-      });
-    }).on('error', (err) => reject(err));
+
+        resolve(JSON.parse(body));
+      } catch (error) {
+        reject(
+          error.message === "Request body wajib diisi"
+            ? error
+            : new Error("Format JSON tidak valid")
+        );
+      }
+    });
+
+    req.on("error", reject);
   });
 }
 
-// Server Utama
+// =====================================
+// INTEGRASI OPENWEATHER
+// =====================================
+
+function fetchWeather(city) {
+  return new Promise((resolve, reject) => {
+    if (!API_KEY) {
+      return reject(
+        new Error("API Key OpenWeather belum tersedia")
+      );
+    }
+
+    const weatherUrl =
+      `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric`;
+
+    https.get(weatherUrl, response => {
+      let body = "";
+
+      response.on("data", chunk => {
+        body += chunk;
+      });
+
+      response.on("end", () => {
+        try {
+          const data = JSON.parse(body);
+
+          if (response.statusCode !== 200) {
+            return reject(
+              new Error(
+                data.message || "Gagal mengambil data cuaca"
+              )
+            );
+          }
+
+          resolve({
+            temp: data.main.temp,
+            condition: data.weather[0].description,
+            humidity: data.main.humidity
+          });
+
+        } catch {
+          reject(
+            new Error("Respons OpenWeather tidak valid")
+          );
+        }
+      });
+
+    }).on("error", reject);
+  });
+}
+
+// =====================================
+// SERVER UTAMA
+// =====================================
+
 const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
 
-  // Header Response JSON
-  res.setHeader('Content-Type', 'application/json');
+  res.setHeader("Content-Type", "application/json");
 
-  // --- 1. GET /events (Read All atau Read by ID) ---
-  if (pathname === '/events' && method === 'GET') {
-    const events = readData();
-    const id = parsedUrl.query.id;
-
-    if (id) {
-      const event = events.find(e => e.id === parseInt(id));
-      if (!event) {
-        res.writeHead(404);
-        return res.end(JSON.stringify({ message: "Event tidak ditemukan" }));
-      }
-      res.writeHead(200);
-      return res.end(JSON.stringify(event));
-    }
-
-    res.writeHead(200);
-    return res.end(JSON.stringify(events));
+  function send(statusCode, data) {
+    res.writeHead(statusCode);
+    res.end(JSON.stringify(data));
   }
 
-  // --- 2. POST /events (Create + Integrasi OpenWeather) ---
-  if (pathname === '/events' && method === 'POST') {
-    let body = '';
-    req.on('data', chunk => body += chunk);
-    req.on('end', async () => {
-      try {
-        const payload = JSON.parse(body);
+  try {
 
-        // Validasi Sederhana
-        if (!payload.nama_event || !payload.lokasi_kota || !payload.tanggal) {
-          res.writeHead(400);
-          return res.end(JSON.stringify({ message: "Data input tidak lengkap" }));
+    // =====================================
+    // GRAPHQL
+    // POST /graphql
+    // =====================================
+
+    if (pathname === "/graphql" && method === "POST") {
+      const payload = await readBody(req);
+
+      if (!payload.query) {
+        return send(400, {
+          message: "Query GraphQL wajib diisi"
+        });
+      }
+
+      const result = await graphql({
+        schema,
+        source: payload.query,
+        rootValue: root,
+        variableValues: payload.variables,
+        operationName: payload.operationName
+      });
+
+      return send(200, result);
+    }
+
+    // =====================================
+    // REST API VERSI 2
+    // GET /v2/events
+    // GET /v2/events?page=1&limit=2
+    // =====================================
+
+    if (pathname === "/v2/events" && method === "GET") {
+
+      const page = Math.max(
+        1,
+        Number(parsedUrl.query.page) || 1
+      );
+
+      const limit = Math.min(
+        50,
+        Math.max(1, Number(parsedUrl.query.limit) || 5)
+      );
+
+      const allEvents = getEvents();
+
+      const total = allEvents.length;
+      const totalPages = Math.ceil(total / limit);
+      const start = (page - 1) * limit;
+
+      const data = allEvents
+        .slice(start, start + limit)
+        .map(event => ({
+          ...event,
+          organisasi:
+            getOrganisasiById(event.organisasi_id) || null
+        }));
+
+      return send(200, {
+        apiVersion: "v2",
+        message: "Data event berhasil diambil",
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages
+        },
+        data
+      });
+    }
+
+    // =====================================
+    // GET /v1/events
+    // GET /v1/events?id=ID
+    // =====================================
+
+    if (pathname === "/v1/events" && method === "GET") {
+      const id = parsedUrl.query.id;
+
+      if (id) {
+        const event = getEventById(id);
+
+        if (!event) {
+          return send(404, {
+            message: "Event tidak ditemukan"
+          });
         }
 
-        // Ambil Cuaca dari OpenWeather API
-        const weatherData = await fetchWeather(payload.lokasi_kota);
-
-        const events = readData();
-        const newEvent = {
-          id: Date.now(),
-          nama_event: payload.nama_event,
-          lokasi_kota: payload.lokasi_kota,
-          tanggal: payload.tanggal,
-          cuaca: weatherData,
-          rekomendasi: weatherData.condition.includes('rain') 
-            ? "Siapkan jas hujan/payung!" 
-            : "Cuaca mendukung untuk kegiatan outdoor."
-        };
-
-        events.push(newEvent);
-        writeData(events);
-
-        res.writeHead(201);
-        return res.end(JSON.stringify(newEvent));
-      } catch (err) {
-        res.writeHead(404);
-        return res.end(JSON.stringify({ message: err.message }));
+        return send(200, event);
       }
+
+      return send(200, getEvents());
+    }
+
+    // =====================================
+    // POST /v1/events
+    // =====================================
+
+    if (pathname === "/v1/events" && method === "POST") {
+      const payload = await readBody(req);
+
+      let weatherData = null;
+      let rekomendasi = "Data cuaca belum tersedia.";
+
+      try {
+        validateEventInput(payload);
+      } catch (error) {
+        return send(400, {
+          message: error.message
+        });
+      }
+
+      if (API_KEY) {
+        try {
+          weatherData = await fetchWeather(payload.lokasi_kota);
+
+          rekomendasi = weatherData.condition.includes("rain")
+            ? "Siapkan jas hujan atau payung!"
+            : "Cuaca mendukung untuk kegiatan outdoor.";
+
+        } catch (error) {
+          return send(502, {
+            message: "Gagal mengambil data OpenWeather",
+            detail: error.message
+          });
+        }
+      }
+
+      try {
+        const newEvent = createEvent(payload, {
+          cuaca: weatherData,
+          rekomendasi: rekomendasi
+        });
+
+        return send(201, {
+          message: "Event berhasil ditambahkan",
+          data: newEvent
+        });
+
+      } catch (error) {
+        return send(400, {
+          message: error.message
+        });
+      }
+    }
+
+    // =====================================
+    // PUT /v1/events?id=ID
+    // =====================================
+
+    if (pathname === "/v1/events" && method === "PUT") {
+      const id = parsedUrl.query.id;
+
+      if (!id) {
+        return send(400, {
+          message: "Parameter ID dibutuhkan"
+        });
+      }
+
+      const payload = await readBody(req);
+
+      try {
+        const updatedEvent = updateEvent(id, payload);
+
+        return send(200, {
+          message: "Event berhasil diperbarui",
+          data: updatedEvent
+        });
+
+      } catch (error) {
+        const statusCode =
+          error.message === "Event tidak ditemukan" ? 404 : 400;
+
+        return send(statusCode, {
+          message: error.message
+        });
+      }
+    }
+
+    // =====================================
+    // DELETE /v1/events?id=ID
+    // =====================================
+
+    if (pathname === "/v1/events" && method === "DELETE") {
+      const id = parsedUrl.query.id;
+
+      if (!id) {
+        return send(400, {
+          message: "Parameter ID dibutuhkan"
+        });
+      }
+
+      try {
+        deleteEvent(id);
+
+        return send(200, {
+          message: "Event berhasil dihapus"
+        });
+
+      } catch (error) {
+        const statusCode =
+          error.message === "Event tidak ditemukan" ? 404 : 400;
+
+        return send(statusCode, {
+          message: error.message
+        });
+      }
+    }
+
+    // =====================================
+    // GET /v1/organisasi
+    // GET /v1/organisasi?id=ID
+    // =====================================
+
+    if (pathname === "/v1/organisasi" && method === "GET") {
+      const id = parsedUrl.query.id;
+
+      if (id) {
+        const organisasi = getOrganisasiById(id);
+
+        if (!organisasi) {
+          return send(404, {
+            message: "Organisasi tidak ditemukan"
+          });
+        }
+
+        return send(200, organisasi);
+      }
+
+      return send(200, getOrganisasi());
+    }
+
+    // =====================================
+    // POST /v1/organisasi
+    // =====================================
+
+    if (pathname === "/v1/organisasi" && method === "POST") {
+      const payload = await readBody(req);
+
+      try {
+        const newOrganisasi = createOrganisasi(payload);
+
+        return send(201, {
+          message: "Organisasi berhasil ditambahkan",
+          data: newOrganisasi
+        });
+
+      } catch (error) {
+        return send(400, {
+          message: error.message
+        });
+      }
+    }
+
+    // =====================================
+    // PUT /v1/organisasi?id=ID
+    // =====================================
+
+    if (pathname === "/v1/organisasi" && method === "PUT") {
+      const id = parsedUrl.query.id;
+
+      if (!id) {
+        return send(400, {
+          message: "Parameter ID dibutuhkan"
+        });
+      }
+
+      const payload = await readBody(req);
+
+      try {
+        const updatedOrganisasi = updateOrganisasi(id, payload);
+
+        return send(200, {
+          message: "Organisasi berhasil diperbarui",
+          data: updatedOrganisasi
+        });
+
+      } catch (error) {
+        const statusCode =
+          error.message === "Organisasi tidak ditemukan" ? 404 : 400;
+
+        return send(statusCode, {
+          message: error.message
+        });
+      }
+    }
+
+    // =====================================
+    // DELETE /v1/organisasi?id=ID
+    // =====================================
+
+    if (pathname === "/v1/organisasi" && method === "DELETE") {
+      const id = parsedUrl.query.id;
+
+      if (!id) {
+        return send(400, {
+          message: "Parameter ID dibutuhkan"
+        });
+      }
+
+      try {
+        deleteOrganisasi(id);
+
+        return send(200, {
+          message: "Organisasi berhasil dihapus"
+        });
+
+      } catch (error) {
+        let statusCode = 400;
+
+        if (error.message === "Organisasi tidak ditemukan") {
+          statusCode = 404;
+        } else if (error.message.includes("masih digunakan")) {
+          statusCode = 409;
+        }
+
+        return send(statusCode, {
+          message: error.message
+        });
+      }
+    }
+
+    // =====================================
+    // ENDPOINT TIDAK DITEMUKAN
+    // =====================================
+
+    return send(404, {
+      message: "Endpoint tidak ditemukan"
     });
-    return;
-  }
 
-  // --- 3. DELETE /events?id=... (Delete) ---
-  if (pathname === '/events' && method === 'DELETE') {
-    const id = parsedUrl.query.id;
-    if (!id) {
-      res.writeHead(400);
-      return res.end(JSON.stringify({ message: "Parameter ID dibutuhkan" }));
+  } catch (error) {
+    let statusCode = 500;
+
+    if (
+      error.message === "Format JSON tidak valid" ||
+      error.message === "Request body wajib diisi"
+    ) {
+      statusCode = 400;
     }
 
-    let events = readData();
-    const filteredEvents = events.filter(e => e.id !== parseInt(id));
-
-    if (events.length === filteredEvents.length) {
-      res.writeHead(404);
-      return res.end(JSON.stringify({ message: "Event tidak ditemukan" }));
+    if (!res.headersSent) {
+      return send(statusCode, {
+        message: error.message || "Terjadi kesalahan pada server"
+      });
     }
-
-    writeData(filteredEvents);
-    res.writeHead(200);
-    return res.end(JSON.stringify({ message: "Event berhasil dihapus" }));
   }
-
-  // Route Tidak Ditemukan
-  res.writeHead(404);
-  res.end(JSON.stringify({ message: "Endpoint tidak ditemukan" }));
 });
 
-server.listen(config.PORT, () => {
-  console.log(`Server berjalan di http://localhost:${config.PORT}`);
+// =====================================
+// MENJALANKAN SERVER
+// =====================================
+
+server.listen(PORT, () => {
+  console.log(`Server berjalan di http://localhost:${PORT}`);
 });
