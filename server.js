@@ -15,6 +15,7 @@ const config = require("./src/config");
 
 const { getForecast } = require("./src/external/openWeather");
 const { getHoliday } = require("./src/external/holidayApi");
+const handleV2 = require("./src/routes/v2");
 
 const { cekApiKey } = require("./src/auth/apiKey");
 const { login } = require("./src/auth/login");
@@ -211,43 +212,13 @@ const server = http.createServer(async (req, res) => {
     // GET /v2/events?page=1&limit=2
     // =====================================
 
-    if (pathname === "/v2/events" && method === "GET") {
-
-      const page = Math.max(
-        1,
-        Number(parsedUrl.query.page) || 1
-      );
-
-      const limit = Math.min(
-        50,
-        Math.max(1, Number(parsedUrl.query.limit) || 5)
-      );
-
-      const allEvents = getEvents();
-
-      const total = allEvents.length;
-      const totalPages = Math.ceil(total / limit);
-      const start = (page - 1) * limit;
-
-      const data = allEvents
-        .slice(start, start + limit)
-        .map(event => ({
-          ...event,
-          organisasi:
-            getOrganisasiById(event.organisasi_id) || null
-        }));
-
-      return send(200, {
-        apiVersion: "v2",
-        message: "Data event berhasil diambil",
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages
-        },
-        data
+    if (pathname.startsWith("/v2/")) {
+      const handled = await handleV2(req, res, parsedUrl, {
+        readBody,
+        getForecast,
+        getHoliday
       });
+      if (handled) return;
     }
 
     // =====================================
