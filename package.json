@@ -1,0 +1,26 @@
+{
+  "name": "project_base2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "client.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/winda27108/project_base2.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/winda27108/project_base2/issues"
+  },
+  "homepage": "https://github.com/winda27108/project_base2#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "graphql": "^17.1.0"
+  }
+}
