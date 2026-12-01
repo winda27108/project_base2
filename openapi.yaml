@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info:
+  title: Event API Untad
+  version: 2.0.0
+  description: API agenda kegiatan Fakultas Teknik Untad dengan cuaca dan hari libur.
+servers:
+  - url: http://localhost:3000
+paths: {}
