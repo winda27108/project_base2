@@ -13,6 +13,9 @@ const https = require("https");
 const url = require("url");
 const config = require("./src/config");
 
+const { getForecast } = require("./src/external/openWeather");
+const { getHoliday } = require("./src/external/holidayApi");
+
 const { cekApiKey } = require("./src/auth/apiKey");
 const { login } = require("./src/auth/login");
 const { authorize, kirimError } = require("./src/auth/guard");
@@ -296,8 +299,13 @@ const server = http.createServer(async (req, res) => {
 
       if (API_KEY) {
         try {
-          weatherData = await fetchWeather(payload.lokasi_kota);
-
+         const cuaca = await getForecast(payload.lokasi_kota, payload.tanggal);
+         const hari_libur = await getHoliday(payload.tanggal);
+         const event = {
+            cuaca: cuaca,
+            hari_libur: hari_libur,
+};
+        
           rekomendasi = weatherData.condition.includes("rain")
             ? "Siapkan jas hujan atau payung!"
             : "Cuaca mendukung untuk kegiatan outdoor.";
