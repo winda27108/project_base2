@@ -40,6 +40,152 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v2/events:
+    get:
+      summary: Daftar event (v2)
+      description: Boleh diakses role admin dan panitia.
+      tags: [v2]
+      parameters:
+        - name: id
+          in: query
+          required: false
+          description: Jika diisi, hanya mengembalikan satu event
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListV2'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Event dengan id tersebut tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Tambah event (v2)
+      description: Boleh diakses role admin dan panitia. Cuaca dan hari libur diambil dari public API.
+      tags: [v2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '201':
+          description: Event berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponseV2'
+        '400':
+          description: Data input tidak lengkap atau JSON tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      summary: Ubah event (v2)
+      description: Hanya role admin.
+      tags: [v2]
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '200':
+          description: Event berhasil diubah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponseV2'
+        '400':
+          description: Data input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Hapus event (v2)
+      description: Hanya role admin.
+      tags: [v2]
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Event berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Parameter id dibutuhkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/events:
+    get:
+      summary: Daftar event (v1, deprecated)
+      description: Bentuk data lama. Akan dihentikan pada tanggal di header Sunset. Gunakan /v2/events.
+      deprecated: true
+      tags: [v1]
+      responses:
+        '200':
+          description: Daftar event bentuk lama
+          headers:
+            Sunset:
+              description: Tanggal /v1 dihentikan
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventV1'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -83,6 +229,26 @@ components:
         role:
           type: string
           enum: [admin, panitia]
+    EventInput:
+      type: object
+      required: [judul, tanggal, lokasi]
+      properties:
+        judul:
+          type: string
+          example: Seminar Teknologi
+        tanggal:
+          type: string
+          format: date
+          example: '2026-12-20'
+        lokasi:
+          type: object
+          properties:
+            kota:
+              type: string
+              example: Palu
+            venue:
+              type: string
+              example: Aula Fakultas Teknik
     EventV2:
       type: object
       properties:
@@ -100,6 +266,55 @@ components:
               type: string
             venue:
               type: string
+    EventResponseV2:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EventV2'
+        meta:
+          type: object
+          properties:
+            cuaca:
+              type: object
+              nullable: true
+            hari_libur:
+              type: boolean
+              nullable: true
+    EventListV2:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventV2'
+        meta:
+          type: object
+          properties:
+            total:
+              type: integer
+    EventV1:
+      type: object
+      properties:
+        id:
+          type: integer
+        nama_event:
+          type: string
+        lokasi_kota:
+          type: string
+        tanggal:
+          type: string
+          format: date
+        cuaca:
+          type: object
+          properties:
+            temp:
+              type: number
+            condition:
+              type: string
+            humidity:
+              type: integer
+        rekomendasi:
+          type: string
     Error:
       type: object
       properties:
