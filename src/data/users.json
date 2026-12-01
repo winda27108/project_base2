@@ -1,0 +1,4 @@
+[
+  { "id": 1, "username": "admin",   "role": "admin",   "password": "200bb8eff59a012b73f1a407f3dcf603:72cee312e11e8279c672f07922bbf5c41e95a0ee233ce2d4876bfc18053828fa35fb2d87aea5d47c9cfcc68886a6a75a5bc136efc1f2d83ae01d1052974eca8f" },
+  { "id": 2, "username": "panitia", "role": "panitia", "password": "5efb78a687fcdd17de7985f74654d58b:3c41aa9f3c06726b3391c7e07bec699edaa770503fe092f91bcc1bbf63d39e48debc142474911f1b3fe12621dd1fdf147ffa9be58a8cd32e690425915aa3e521" }
+]

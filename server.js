@@ -13,6 +13,10 @@ const https = require("https");
 const url = require("url");
 const config = require("./src/config");
 
+const { cekApiKey } = require("./src/auth/apiKey");
+const { login } = require("./src/auth/login");
+const { authorize, kirimError } = require("./src/auth/guard");
+
 const { graphql } = require("graphql");
 const { schema, root } = require("./src/graphql/schema");
 
@@ -142,6 +146,30 @@ const server = http.createServer(async (req, res) => {
 
   try {
 
+        // =====================================
+    // LOGIN
+    // POST /login
+    // =====================================
+
+    if (pathname === "/login" && method === "POST") {
+      if (!cekApiKey(req)) {
+        return send(401, {
+          message: "API key tidak ada atau salah"
+        });
+      }
+
+      const payload = await readBody(req);
+      const hasil = login(payload.username, payload.password);
+
+      if (!hasil) {
+        return send(401, {
+          message: "Username atau password salah"
+        });
+      }
+
+      return send(200, hasil);
+    }
+
     // =====================================
     // GRAPHQL
     // POST /graphql
@@ -240,6 +268,12 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "POST") {
+         const auth = authorize(req, ["admin", "panitia"]);
+
+   if (!auth.ok) {
+     return kirimError(res, auth.status, auth.message);
+   }
+
       const payload = await readBody(req);
 
       let weatherData = null;
@@ -292,6 +326,12 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "PUT") {
+         const auth = authorize(req, ["admin", "panitia"]);
+
+   if (!auth.ok) {
+     return kirimError(res, auth.status, auth.message);
+   }
+
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -325,6 +365,11 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "DELETE") {
+      const auth = authorize(req, ["admin"]);
+
+if (!auth.ok) {
+  return kirimError(res, auth.status, auth.message);
+}
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -356,6 +401,11 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "GET") {
+      const auth = authorize(req, ["admin", "panitia"]);
+
+if (!auth.ok) {
+  return kirimError(res, auth.status, auth.message);
+}
       const id = parsedUrl.query.id;
 
       if (id) {
@@ -377,7 +427,13 @@ const server = http.createServer(async (req, res) => {
     // POST /v1/organisasi
     // =====================================
 
-    if (pathname === "/v1/organisasi" && method === "POST") {
+     if (pathname === "/v1/organisasi" && method === "POST") {
+      const auth = authorize(req, ["admin"]);
+
+      if (!auth.ok) {
+        return kirimError(res, auth.status, auth.message);
+      }
+
       const payload = await readBody(req);
 
       try {
@@ -400,6 +456,11 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "PUT") {
+      const auth = authorize(req, ["admin"]);
+
+if (!auth.ok) {
+  return kirimError(res, auth.status, auth.message);
+}
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -433,6 +494,11 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "DELETE") {
+      const auth = authorize(req, ["admin"]);
+
+if (!auth.ok) {
+  return kirimError(res, auth.status, auth.message);
+}
       const id = parsedUrl.query.id;
 
       if (!id) {
