@@ -1,13 +1,12 @@
+require('./src/config');
 const http = require('http');
 const readline = require('readline');
 
-// Nanti diisi sesuai kesepakatan dengan Dian (dibaca dari lingkungan, bukan ditulis di kode)
 const API_KEY = process.env.API_KEY || '';
 let token = null;
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
-// Membungkus rl.question menjadi Promise
 function tanya(pertanyaan) {
   return new Promise((resolve) => rl.question(pertanyaan, resolve));
 }
@@ -44,7 +43,7 @@ function tampilkanHasil(res, pesanSukses) {
     console.log(`\n[BERHASIL ${res.status}] ${pesanSukses}`);
     console.log(JSON.stringify(res.data, null, 2));
   } else {
-    const pesan = res.data && res.data.message ? res.data.message : JSON.stringify(res.data);
+    const pesan = (res.data && (res.data.message || res.data.error)) || JSON.stringify(res.data);
     console.log(`\n[GAGAL ${res.status}] ${pesan}`);
   }
 }
@@ -53,11 +52,10 @@ async function login() {
   const username = await tanya('Username: ');
   const password = await tanya('Password: ');
   try {
-    // Path dan field disesuaikan dengan endpoint login buatan Dian
-    const res = await request({ path: '/v2/login', method: 'POST' }, { username, password });
+    const res = await request({ path: '/login', method: 'POST' }, { username, password });
     if (res.status === 200 && res.data.token) {
       token = res.data.token;
-      console.log('\n[BERHASIL] Login sukses, token tersimpan.');
+      console.log(`\n[BERHASIL] Login sukses (role: ${res.data.role || '-'}), token tersimpan.`);
     } else {
       tampilkanHasil(res, '');
     }
