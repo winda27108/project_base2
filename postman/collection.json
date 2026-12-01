@@ -1,0 +1,161 @@
+{
+  "info": {
+    "name": "Event API Untad",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "eventId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "TC01 GraphQL - Query events + organisasi",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Ada data events\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.events).to.be.an(\"array\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"{ events { id nama_event tanggal lokasi_kota organisasi { nama } } }\"}"
+        },
+        "url": "{{baseUrl}}/graphql"
+      }
+    },
+    {
+      "name": "TC02 GET v2 events",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Ada pagination dan data\", () => {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json).to.have.property(\"pagination\");",
+              "  pm.expect(json.data).to.be.an(\"array\");",
+              "});",
+              "const json = pm.response.json();",
+              "if (json.data.length > 0) {",
+              "  pm.collectionVariables.set(\"eventId\", String(json.data[0].id));",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v2/events"
+      }
+    },
+    {
+      "name": "TC03 GraphQL - Event by ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Event ditemukan\", () => {",
+              "  const e = pm.response.json().data.event;",
+              "  pm.expect(e).to.not.equal(null);",
+              "  pm.expect(e.nama_event).to.be.a(\"string\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"{ event(id: \\\"{{eventId}}\\\") { id nama_event tanggal } }\"}"
+        },
+        "url": "{{baseUrl}}/graphql"
+      }
+    },
+    {
+      "name": "TC04 GraphQL - Event tidak ada (null)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Event null\", () => {",
+              "  pm.expect(pm.response.json().data.event).to.equal(null);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"{ event(id: \\\"999999\\\") { id nama_event } }\"}"
+        },
+        "url": "{{baseUrl}}/graphql"
+      }
+    },
+    {
+      "name": "TC05 GET v1 event 404 (negatif)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Event tidak ada: 404\", () => pm.response.to.have.status(404));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/events?id=999"
+      }
+    },
+    {
+      "name": "TC06 POST v1 event 400 tanpa lokasi (negatif)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Input tidak lengkap: 400\", () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama_event\": \"Tes tanpa lokasi\",\n  \"tanggal\": \"2026-12-20\"\n}"
+        },
+        "url": "{{baseUrl}}/v1/events"
+      }
+    }
+  ]
+}
