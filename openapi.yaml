@@ -6,6 +6,38 @@ info:
 servers:
   - url: http://localhost:3000
 paths:
+  /login:
+    post:
+      summary: Login dan dapatkan token
+      description: Hanya membutuhkan API key (header x-api-key).
+      tags: [auth]
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: JSON tidak valid atau body kosong
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          description: API key tidak ada atau salah, atau username/password salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
   /v2/events:
     get:
       summary: Daftar event dengan paginasi (v2)
@@ -13,7 +45,6 @@ paths:
       parameters:
         - name: page
           in: query
-          required: false
           description: Nomor halaman (default 1)
           schema:
             type: integer
@@ -21,7 +52,6 @@ paths:
             default: 1
         - name: limit
           in: query
-          required: false
           description: Jumlah data per halaman (default 5, maksimum 50)
           schema:
             type: integer
@@ -43,7 +73,6 @@ paths:
       parameters:
         - name: id
           in: query
-          required: false
           description: Jika diisi, hanya mengembalikan satu event
           schema:
             type: integer
@@ -72,12 +101,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
     post:
       summary: Tambah event (v1, deprecated)
-      description: Cuaca diambil dari OpenWeather berdasarkan lokasi_kota.
+      description: Role admin dan panitia. Cuaca diambil dari OpenWeather berdasarkan lokasi_kota.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       requestBody:
         required: true
         content:
@@ -96,17 +128,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '502':
           description: Gagal mengambil data OpenWeather
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
     put:
       summary: Ubah event (v1, deprecated)
+      description: Role admin dan panitia.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       parameters:
         - name: id
           in: query
@@ -131,17 +171,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Event tidak ditemukan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
     delete:
       summary: Hapus event (v1, deprecated)
+      description: Hanya role admin.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       parameters:
         - name: id
           in: query
@@ -154,28 +202,35 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
         '400':
           description: Parameter id dibutuhkan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Event tidak ditemukan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
   /v1/organisasi:
     get:
       summary: Daftar organisasi atau satu organisasi (v1, deprecated)
+      description: Role admin dan panitia.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       parameters:
         - name: id
           in: query
-          required: false
           schema:
             type: integer
       responses:
@@ -189,16 +244,24 @@ paths:
                     items:
                       $ref: '#/components/schemas/Organisasi'
                   - $ref: '#/components/schemas/Organisasi'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Organisasi tidak ditemukan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
     post:
       summary: Tambah organisasi (v1, deprecated)
+      description: Hanya role admin.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       requestBody:
         required: true
         content:
@@ -211,17 +274,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/OrganisasiCreated'
         '400':
           description: Input tidak valid
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     put:
       summary: Ubah organisasi (v1, deprecated)
+      description: Hanya role admin.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       parameters:
         - name: id
           in: query
@@ -240,23 +311,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/OrganisasiCreated'
         '400':
           description: Parameter id kosong atau input tidak valid
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Organisasi tidak ditemukan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
     delete:
       summary: Hapus organisasi (v1, deprecated)
+      description: Hanya role admin.
       tags: [v1]
       deprecated: true
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
       parameters:
         - name: id
           in: query
@@ -269,28 +348,35 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
         '400':
           description: Parameter id dibutuhkan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Organisasi tidak ditemukan
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
         '409':
           description: Organisasi masih digunakan oleh event
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
   /graphql:
     post:
       summary: Endpoint GraphQL
+      description: >
+        Query: events, event(id), organisasi, organisasiById(id).
+        Mutation: addEvent(nama_event, lokasi_kota, tanggal, organisasi_id).
       tags: [graphql]
       requestBody:
         required: true
@@ -302,7 +388,7 @@ paths:
               properties:
                 query:
                   type: string
-                  example: '{ events { id nama_event } }'
+                  example: '{ organisasi { id nama_organisasi events { nama_event } } }'
                 variables:
                   type: object
                 operationName:
@@ -319,9 +405,50 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: token
+  responses:
+    Unauthorized:
+      description: API key tidak ada atau salah, token tidak ada, atau token tidak valid/kedaluwarsa
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
+    Forbidden:
+      description: Token valid tetapi role tidak berhak mengakses
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthError'
   schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        expiresIn:
+          type: integer
+          example: 3600
+        role:
+          type: string
+          enum: [admin, panitia]
     Cuaca:
       type: object
       nullable: true
@@ -337,13 +464,33 @@ components:
       properties:
         id:
           type: integer
-        nama:
+        nama_organisasi:
           type: string
+          example: Himpunan Mahasiswa Teknik Informatika
+        fakultas:
+          type: string
+          example: Fakultas Teknik
+        universitas:
+          type: string
+          example: Universitas Tadulako
     OrganisasiInput:
       type: object
+      required: [nama_organisasi, fakultas]
       properties:
-        nama:
+        nama_organisasi:
           type: string
+        fakultas:
+          type: string
+        universitas:
+          type: string
+          description: Opsional, default Universitas Tadulako
+    OrganisasiCreated:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Organisasi'
     EventInput:
       type: object
       required: [nama_event, lokasi_kota, tanggal]
@@ -418,8 +565,13 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/EventV1'
-    Error:
+    Message:
       type: object
       properties:
         message:
+          type: string
+    AuthError:
+      type: object
+      properties:
+        error:
           type: string
