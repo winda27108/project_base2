@@ -1,0 +1,425 @@
+openapi: 3.0.3
+info:
+  title: Event API Untad
+  version: 2.0.0
+  description: API agenda kegiatan Fakultas Teknik Untad dengan cuaca. Versi /v1 deprecated, gunakan /v2.
+servers:
+  - url: http://localhost:3000
+paths:
+  /v2/events:
+    get:
+      summary: Daftar event dengan paginasi (v2)
+      tags: [v2]
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Nomor halaman (default 1)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          description: Jumlah data per halaman (default 5, maksimum 50)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 5
+      responses:
+        '200':
+          description: Daftar event berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListV2'
+  /v1/events:
+    get:
+      summary: Daftar event atau satu event (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      parameters:
+        - name: id
+          in: query
+          required: false
+          description: Jika diisi, hanya mengembalikan satu event
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar event, atau satu event jika id diisi
+          headers:
+            Deprecation:
+              description: Penanda endpoint deprecated
+              schema:
+                type: string
+            Sunset:
+              description: Tanggal /v1 dihentikan
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/EventV1'
+                  - $ref: '#/components/schemas/EventV1'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Tambah event (v1, deprecated)
+      description: Cuaca diambil dari OpenWeather berdasarkan lokasi_kota.
+      tags: [v1]
+      deprecated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '201':
+          description: Event berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventCreated'
+        '400':
+          description: Input tidak valid atau JSON salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Gagal mengambil data OpenWeather
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Ubah event (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '200':
+          description: Event berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventCreated'
+        '400':
+          description: Parameter id kosong atau input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Hapus event (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Event berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Parameter id dibutuhkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/organisasi:
+    get:
+      summary: Daftar organisasi atau satu organisasi (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      parameters:
+        - name: id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar organisasi, atau satu organisasi jika id diisi
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/Organisasi'
+                  - $ref: '#/components/schemas/Organisasi'
+        '404':
+          description: Organisasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Tambah organisasi (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganisasiInput'
+      responses:
+        '201':
+          description: Organisasi berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Ubah organisasi (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganisasiInput'
+      responses:
+        '200':
+          description: Organisasi berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Parameter id kosong atau input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Organisasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Hapus organisasi (v1, deprecated)
+      tags: [v1]
+      deprecated: true
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Organisasi berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Parameter id dibutuhkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Organisasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Organisasi masih digunakan oleh event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /graphql:
+    post:
+      summary: Endpoint GraphQL
+      tags: [graphql]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  example: '{ events { id nama_event } }'
+                variables:
+                  type: object
+                operationName:
+                  type: string
+      responses:
+        '200':
+          description: Hasil eksekusi GraphQL
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Query wajib diisi atau JSON tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Cuaca:
+      type: object
+      nullable: true
+      properties:
+        temp:
+          type: number
+        condition:
+          type: string
+        humidity:
+          type: integer
+    Organisasi:
+      type: object
+      properties:
+        id:
+          type: integer
+        nama:
+          type: string
+    OrganisasiInput:
+      type: object
+      properties:
+        nama:
+          type: string
+    EventInput:
+      type: object
+      required: [nama_event, lokasi_kota, tanggal]
+      properties:
+        nama_event:
+          type: string
+          example: Seminar Teknologi Informatika
+        lokasi_kota:
+          type: string
+          example: Palu
+        tanggal:
+          type: string
+          format: date
+          example: '2026-12-10'
+        organisasi_id:
+          type: integer
+          example: 1
+    EventV1:
+      type: object
+      properties:
+        id:
+          type: integer
+        nama_event:
+          type: string
+        lokasi_kota:
+          type: string
+        tanggal:
+          type: string
+          format: date
+        organisasi_id:
+          type: integer
+        cuaca:
+          $ref: '#/components/schemas/Cuaca'
+        rekomendasi:
+          type: string
+    EventV2:
+      allOf:
+        - $ref: '#/components/schemas/EventV1'
+        - type: object
+          properties:
+            organisasi:
+              allOf:
+                - $ref: '#/components/schemas/Organisasi'
+              nullable: true
+    EventListV2:
+      type: object
+      properties:
+        apiVersion:
+          type: string
+          example: v2
+        message:
+          type: string
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventV2'
+    EventCreated:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/EventV1'
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
