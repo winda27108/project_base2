@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Event API Untad
   version: 2.0.0
-  description: API agenda kegiatan Fakultas Teknik Untad dengan cuaca. Versi /v1 deprecated, gunakan /v2.
+  description: API agenda kegiatan Fakultas Teknik Untad dengan cuaca dan info hari libur. Versi /v1 deprecated, gunakan /v2.
 servers:
   - url: http://localhost:3000
 paths:
@@ -38,11 +38,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+
   /v2/events:
     get:
-      summary: Daftar event dengan paginasi (v2)
+      summary: Daftar event dengan paginasi atau satu event (v2)
       tags: [v2]
       parameters:
+        - name: id
+          in: query
+          description: Jika diisi, mengembalikan satu event berdasarkan ID
+          schema:
+            type: integer
         - name: page
           in: query
           description: Nomor halaman (default 1)
@@ -52,19 +58,165 @@ paths:
             default: 1
         - name: limit
           in: query
-          description: Jumlah data per halaman (default 5, maksimum 50)
+          description: Jumlah data per halaman (default 10, maksimum 50)
           schema:
             type: integer
             minimum: 1
             maximum: 50
-            default: 5
+            default: 10
       responses:
         '200':
-          description: Daftar event berhasil diambil
+          description: Daftar event (dengan meta pagination) atau satu event (dengan meta dasar)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EventListV2'
+                oneOf:
+                  - $ref: '#/components/schemas/EventListResponseV2'
+                  - $ref: '#/components/schemas/EventSingleResponseV2'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+    post:
+      summary: Tambah event (v2)
+      description: Role admin dan panitia. Mengambil prakiraan cuaca (OpenWeather) dan cek hari libur nasional (Nager.Date).
+      tags: [v2]
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInputV2'
+      responses:
+        '201':
+          description: Event berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSingleResponseV2'
+        '400':
+          description: Input tidak valid atau JSON salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    put:
+      summary: Ubah event (v2)
+      description: Hanya role admin.
+      tags: [v2]
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdateInputV2'
+      responses:
+        '200':
+          description: Event berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSingleResponseV2'
+        '400':
+          description: Parameter id kosong atau input tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+    delete:
+      summary: Hapus event (v2)
+      description: Hanya role admin.
+      tags: [v2]
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Event berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          description: Parameter id dibutuhkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Event tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  /v2/organisasi:
+    get:
+      summary: Daftar organisasi atau satu organisasi (v2)
+      tags: [v2]
+      parameters:
+        - name: id
+          in: query
+          description: Jika diisi, mengembalikan satu organisasi berdasarkan ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar organisasi atau satu organisasi dibungkus { data, meta }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OrganisasiListResponseV2'
+                  - $ref: '#/components/schemas/OrganisasiSingleResponseV2'
+        '404':
+          description: Organisasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
   /v1/events:
     get:
       summary: Daftar event atau satu event (v1, deprecated)
@@ -219,6 +371,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+
   /v1/organisasi:
     get:
       summary: Daftar organisasi atau satu organisasi (v1, deprecated)
@@ -371,6 +524,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+
   /graphql:
     post:
       summary: Endpoint GraphQL
@@ -406,6 +560,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -459,6 +614,29 @@ components:
           type: string
         humidity:
           type: integer
+    HariLibur:
+      type: object
+      nullable: true
+      properties:
+        tersedia:
+          type: boolean
+        libur:
+          type: boolean
+        nama:
+          type: string
+        pesan:
+          type: string
+    LokasiV2:
+      type: object
+      required: [kota]
+      properties:
+        kota:
+          type: string
+          example: Palu
+        venue:
+          type: string
+          nullable: true
+          example: null
     Organisasi:
       type: object
       properties:
@@ -508,6 +686,36 @@ components:
         organisasi_id:
           type: integer
           example: 1
+    EventInputV2:
+      type: object
+      required: [judul, lokasi, tanggal]
+      properties:
+        judul:
+          type: string
+          example: Seminar Teknologi Informatika
+        lokasi:
+          $ref: '#/components/schemas/LokasiV2'
+        tanggal:
+          type: string
+          format: date
+          example: '2026-12-10'
+        organisasi_id:
+          type: integer
+          nullable: true
+          example: 1
+    EventUpdateInputV2:
+      type: object
+      properties:
+        judul:
+          type: string
+        lokasi:
+          $ref: '#/components/schemas/LokasiV2'
+        tanggal:
+          type: string
+          format: date
+        organisasi_id:
+          type: integer
+          nullable: true
     EventV1:
       type: object
       properties:
@@ -527,37 +735,103 @@ components:
         rekomendasi:
           type: string
     EventV2:
-      allOf:
-        - $ref: '#/components/schemas/EventV1'
-        - type: object
-          properties:
-            organisasi:
-              allOf:
-                - $ref: '#/components/schemas/Organisasi'
-              nullable: true
-    EventListV2:
       type: object
       properties:
-        apiVersion:
+        id:
+          type: integer
+        judul:
+          type: string
+          example: Seminar Teknologi Informatika
+        lokasi:
+          $ref: '#/components/schemas/LokasiV2'
+        tanggal:
+          type: string
+          format: date
+          example: '2026-12-10'
+        organisasi_id:
+          type: integer
+          nullable: true
+          example: 1
+        cuaca:
+          $ref: '#/components/schemas/Cuaca'
+        hari_libur:
+          $ref: '#/components/schemas/HariLibur'
+        rekomendasi:
+          type: string
+          nullable: true
+    MetaDasarV2:
+      type: object
+      properties:
+        version:
           type: string
           example: v2
-        message:
+        sumber_cuaca:
           type: string
+          example: OpenWeather
+    MetaPaginationV2:
+      type: object
+      properties:
+        version:
+          type: string
+          example: v2
+        sumber_cuaca:
+          type: string
+          example: OpenWeather
         pagination:
           type: object
           properties:
             page:
               type: integer
+              example: 1
             limit:
               type: integer
+              example: 10
             total:
               type: integer
-            totalPages:
+              example: 5
+            total_pages:
               type: integer
+              example: 1
+    EventListResponseV2:
+      type: object
+      properties:
         data:
           type: array
           items:
             $ref: '#/components/schemas/EventV2'
+        meta:
+          $ref: '#/components/schemas/MetaPaginationV2'
+    EventSingleResponseV2:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/EventV2'
+        meta:
+          $ref: '#/components/schemas/MetaDasarV2'
+    OrganisasiListResponseV2:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Organisasi'
+        meta:
+          type: object
+          properties:
+            version:
+              type: string
+              example: v2
+    OrganisasiSingleResponseV2:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Organisasi'
+        meta:
+          type: object
+          properties:
+            version:
+              type: string
+              example: v2
     EventCreated:
       type: object
       properties:
