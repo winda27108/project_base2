@@ -13,15 +13,7 @@ const https = require("https");
 const url = require("url");
 const config = require("./src/config");
 
-const { getForecast } = require("./src/external/openWeather");
-const { getHoliday } = require("./src/external/holidayApi");
-const handleV2 = require("./src/routes/v2");
-
-const { cekApiKey } = require("./src/auth/apiKey");
-const { login } = require("./src/auth/login");
-const { authorize, kirimError } = require("./src/auth/guard");
-
-const { graphql, parse } = require("graphql");
+const { graphql } = require("graphql");
 const { schema, root } = require("./src/graphql/schema");
 
 const {
@@ -40,6 +32,10 @@ const {
   updateOrganisasi,
   deleteOrganisasi
 } = require("./src/services/organisasiService");
+
+const { login } = require("./src/auth/login");
+const { authorize, kirimError } = require("./src/auth/guard");
+const { cekApiKey } = require("./src/auth/apiKey");
 
 const API_KEY = config.OPENWEATHER_KEY;
 const PORT = config.PORT || 3000;
@@ -143,39 +139,40 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader("Content-Type", "application/json");
 
-  if (pathname.startsWith("/v1/")) {
-  res.setHeader("Deprecation", "true");
-  res.setHeader("Sunset", "Wed, 31 Dec 2026 23:59:59 GMT");
-}
-
   function send(statusCode, data) {
     res.writeHead(statusCode);
     res.end(JSON.stringify(data));
   }
 
-  try {
+  // Helper keamanan: kembalikan true bila request boleh lanjut
+  function requireApiKey() {
+    if (cekApiKey(req)) return true;
+    send(401, { message: "API key tidak ada atau salah" });
+    return false;
+  }
 
-    // Keamanan API: Autentikasi API Key, Token Bearer, dan Otorisasi Role
+  function requireRole(roles) {
+    const auth = authorize(req, roles);
+    if (auth.ok) return true;
+    send(auth.status, { message: auth.message });
+    return false;
+  }
+
+  try {
 
     // =====================================
     // LOGIN
-    // POST /login
+    // POST /login  (butuh x-api-key)
     // =====================================
 
     if (pathname === "/login" && method === "POST") {
-      if (!cekApiKey(req)) {
-        return send(401, {
-          message: "API key tidak ada atau salah"
-        });
-      }
+      if (!requireApiKey()) return;
 
       const payload = await readBody(req);
       const hasil = login(payload.username, payload.password);
 
       if (!hasil) {
-        return send(401, {
-          message: "Username atau password salah"
-        });
+        return send(401, { message: "Username atau password salah" });
       }
 
       return send(200, hasil);
@@ -195,7 +192,15 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      let adaMutation = false; try { adaMutation = parse(payload.query).definitions.some(d => d.operation === 'mutation'); } catch {} if (adaMutation) { const auth = authorize(req, ['admin', 'panitia']); if (auth.ok === false) return kirimError(res, auth.status, auth.message); } const result = await graphql({
+      // Mutation butuh token role admin/panitia, query cukup API key
+      const isMutation = /^\s*mutation\b/.test(payload.query);
+      if (isMutation) {
+        if (!requireRole(["admin", "panitia"])) return;
+      } else if (!requireApiKey()) {
+        return;
+      }
+
+      const result = await graphql({
         schema,
         source: payload.query,
         rootValue: root,
@@ -212,13 +217,45 @@ const server = http.createServer(async (req, res) => {
     // GET /v2/events?page=1&limit=2
     // =====================================
 
-    if (pathname.startsWith("/v2/")) {
-      const handled = await handleV2(req, res, parsedUrl, {
-        readBody,
-        getForecast,
-        getHoliday
+    if (pathname === "/v2/events" && method === "GET") {
+      if (!requireApiKey()) return;
+
+
+      const page = Math.max(
+        1,
+        Number(parsedUrl.query.page) || 1
+      );
+
+      const limit = Math.min(
+        50,
+        Math.max(1, Number(parsedUrl.query.limit) || 5)
+      );
+
+      const allEvents = getEvents();
+
+      const total = allEvents.length;
+      const totalPages = Math.ceil(total / limit);
+      const start = (page - 1) * limit;
+
+      const data = allEvents
+        .slice(start, start + limit)
+        .map(event => ({
+          ...event,
+          organisasi:
+            getOrganisasiById(event.organisasi_id) || null
+        }));
+
+      return send(200, {
+        apiVersion: "v2",
+        message: "Data event berhasil diambil",
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages
+        },
+        data
       });
-      if (handled) return;
     }
 
     // =====================================
@@ -227,6 +264,8 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "GET") {
+      if (!requireApiKey()) return;
+
       const id = parsedUrl.query.id;
 
       if (id) {
@@ -249,13 +288,13 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "POST") {
-      const auth = authorize(req, ["admin", "panitia"]);
-
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
+      if (!requireRole(["admin", "panitia"])) return;
 
       const payload = await readBody(req);
+
+      let weatherData = null;
+      let rekomendasi = "Data cuaca belum tersedia.";
+
       try {
         validateEventInput(payload);
       } catch (error) {
@@ -264,35 +303,26 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      // Public API: tidak pernah melempar error, selalu mengembalikan objek
-      const cuacaBaru = await getForecast(payload.lokasi_kota, payload.tanggal);
-      const hariLibur = await getHoliday(payload.tanggal);
+      if (API_KEY) {
+        try {
+          weatherData = await fetchWeather(payload.lokasi_kota);
 
-      let rekomendasi = "Data cuaca belum tersedia.";
-      let weatherData = null;
+          rekomendasi = weatherData.condition.includes("rain")
+            ? "Siapkan jas hujan atau payung!"
+            : "Cuaca mendukung untuk kegiatan outdoor.";
 
-      if (cuacaBaru.tersedia) {
-        // Bentuk lama /v1 dipertahankan: temp, condition, humidity
-        weatherData = {
-          temp: cuacaBaru.suhu,
-          condition: cuacaBaru.kondisi,
-          humidity: cuacaBaru.kelembapan
-        };
-
-        rekomendasi = cuacaBaru.kondisi.includes("hujan")
-          ? "Siapkan jas hujan atau payung!"
-          : "Cuaca mendukung untuk kegiatan outdoor.";
-      }
-
-      if (hariLibur.tersedia && hariLibur.libur) {
-        rekomendasi += ` Perhatian: tanggal ini hari libur (${hariLibur.nama}).`;
+        } catch (error) {
+          return send(502, {
+            message: "Gagal mengambil data OpenWeather",
+            detail: error.message
+          });
+        }
       }
 
       try {
         const newEvent = createEvent(payload, {
           cuaca: weatherData,
-          rekomendasi: rekomendasi,
-          hari_libur: hariLibur
+          rekomendasi: rekomendasi
         });
 
         return send(201, {
@@ -312,11 +342,7 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "PUT") {
-      const auth = authorize(req, ["admin", "panitia"]);
-
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
+      if (!requireRole(["admin", "panitia"])) return;
 
       const id = parsedUrl.query.id;
 
@@ -351,11 +377,8 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/events" && method === "DELETE") {
-      const auth = authorize(req, ["admin"]);
+      if (!requireRole(["admin", "panitia"])) return;
 
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -387,11 +410,8 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "GET") {
-      const auth = authorize(req, ["admin", "panitia"]);
+      if (!requireApiKey()) return;
 
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
       const id = parsedUrl.query.id;
 
       if (id) {
@@ -414,11 +434,7 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "POST") {
-      const auth = authorize(req, ["admin"]);
-
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
+      if (!requireRole(["admin"])) return;
 
       const payload = await readBody(req);
 
@@ -442,11 +458,8 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "PUT") {
-      const auth = authorize(req, ["admin"]);
+      if (!requireRole(["admin"])) return;
 
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
       const id = parsedUrl.query.id;
 
       if (!id) {
@@ -480,11 +493,8 @@ const server = http.createServer(async (req, res) => {
     // =====================================
 
     if (pathname === "/v1/organisasi" && method === "DELETE") {
-      const auth = authorize(req, ["admin"]);
+      if (!requireRole(["admin"])) return;
 
-      if (!auth.ok) {
-        return kirimError(res, auth.status, auth.message);
-      }
       const id = parsedUrl.query.id;
 
       if (!id) {
