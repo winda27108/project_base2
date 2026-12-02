@@ -12,7 +12,7 @@ API agenda kegiatan himpunan/jurusan Fakultas Teknik Universitas Tadulako, dilen
 | Habibi | F5512530113 |
 
 ## Persyaratan
-- Node.js 20 atau lebih baru
+- Node.js 22 atau lebih baru
 - Git
 - Postman (untuk pengujian)
 
@@ -50,9 +50,10 @@ API agenda kegiatan himpunan/jurusan Fakultas Teknik Universitas Tadulako, dilen
 | Method | Path | Keterangan |
 |---|---|---|
 | POST | `/login` | Login, mendapat token |
-| GET | `/v2/events` | Daftar event dengan paginasi (`page`, `limit`) |
+| GET, POST, PUT, DELETE | `/v2/events` | Daftar event dengan paginasi (`page`, `limit`) |
 | GET, POST, PUT, DELETE | `/v1/events` | Event (deprecated, header `Sunset`) |
 | GET, POST, PUT, DELETE | `/v1/organisasi` | Organisasi (deprecated) |
+| GET | `/v2/organisasi` | Daftar organisasi |
 | POST | `/graphql` | Query dan mutation GraphQL |
 
 ## Versioning

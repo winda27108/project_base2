@@ -21,7 +21,7 @@ const { cekApiKey } = require("./src/auth/apiKey");
 const { login } = require("./src/auth/login");
 const { authorize, kirimError } = require("./src/auth/guard");
 
-const { graphql } = require("graphql");
+const { graphql, parse } = require("graphql");
 const { schema, root } = require("./src/graphql/schema");
 
 const {
@@ -195,7 +195,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      const result = await graphql({
+      let adaMutation = false; try { adaMutation = parse(payload.query).definitions.some(d => d.operation === 'mutation'); } catch {} if (adaMutation) { const auth = authorize(req, ['admin', 'panitia']); if (auth.ok === false) return kirimError(res, auth.status, auth.message); } const result = await graphql({
         schema,
         source: payload.query,
         rootValue: root,
