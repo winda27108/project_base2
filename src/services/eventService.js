@@ -98,7 +98,7 @@ function createEvent(input, extraData = {}) {
             input.organisasi_id !== ""
                 ? Number(input.organisasi_id)
                 : null,
-        cuaca: extraData.cuaca || null,
+        cuaca: extraData.cuaca || null, hari_libur: extraData.hari_libur || null,
         rekomendasi:
             extraData.rekomendasi || "Data cuaca belum tersedia."
     };
