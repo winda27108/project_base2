@@ -1,4 +1,5 @@
-﻿const fs = require("fs");
+﻿
+const fs = require("fs");
 const path = require("path");
 
 const EVENTS_FILE = path.join(__dirname, "..", "data", "events.json");
@@ -37,16 +38,26 @@ function getOrganisasiById(id) {
     );
 }
 
-// Cek format YYYY-MM-DD dan tanggalnya benar-benar ada di kalender
+// Memeriksa format YYYY-MM-DD dan memastikan tanggal valid
 function isValidDate(str) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        return false;
+    }
+
     const d = new Date(str + "T00:00:00Z");
-    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
+
+    return (
+        !Number.isNaN(d.getTime()) &&
+        d.toISOString().slice(0, 10) === str
+    );
 }
 
 // ID berikutnya = ID terbesar yang ada + 1
 function generateId(items) {
-    return items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+    return items.reduce(
+        (max, item) => Math.max(max, Number(item.id) || 0),
+        0
+    ) + 1;
 }
 
 // Validasi input event
@@ -98,11 +109,12 @@ function createEvent(input, extraData = {}) {
             input.organisasi_id !== ""
                 ? Number(input.organisasi_id)
                 : null,
-        cuaca: extraData.cuaca || null, hari_libur: extraData.hari_libur || null,
+        cuaca: extraData.cuaca || null,
         rekomendasi:
             extraData.rekomendasi || "Data cuaca belum tersedia.",
         hari_libur: extraData.hari_libur || null
     };
+
     events.push(newEvent);
     saveEvents(events);
 
