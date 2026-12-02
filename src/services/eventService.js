@@ -100,9 +100,9 @@ function createEvent(input, extraData = {}) {
                 : null,
         cuaca: extraData.cuaca || null, hari_libur: extraData.hari_libur || null,
         rekomendasi:
-            extraData.rekomendasi || "Data cuaca belum tersedia."
+            extraData.rekomendasi || "Data cuaca belum tersedia.",
+        hari_libur: extraData.hari_libur || null
     };
-
     events.push(newEvent);
     saveEvents(events);
 
