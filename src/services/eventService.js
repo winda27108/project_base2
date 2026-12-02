@@ -143,6 +143,8 @@ function updateEvent(id, input) {
     const updatedEvent = {
         ...updatedInput,
         id: events[index].id,
+        nama_event: updatedInput.nama_event.trim(),
+        lokasi_kota: updatedInput.lokasi_kota.trim(),
         tanggal: updatedInput.tanggal.trim(),
         organisasi_id:
             updatedInput.organisasi_id !== undefined &&
@@ -181,6 +183,7 @@ function deleteEvent(id) {
     return deletedEvent;
 }
 
+// Export fungsi agar dapat digunakan oleh server.js
 module.exports = {
     getEvents,
     getOrganisasi,
@@ -191,3 +194,4 @@ module.exports = {
     updateEvent,
     deleteEvent
 };
+    
