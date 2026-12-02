@@ -5,11 +5,44 @@
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "apiKey", "value": "ISI_API_KEY_DARI_ENV" },
+    { "key": "token", "value": "" },
     { "key": "eventId", "value": "" }
   ],
   "item": [
     {
-      "name": "TC01 GraphQL - Query events + organisasi",
+      "name": "TC01 Login Panitia (simpan token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Login berhasil: 200\", () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test(\"Token diterima\", () => pm.expect(json.token).to.be.a(\"string\"));",
+              "if (json.token) {",
+              "  pm.collectionVariables.set(\"token\", json.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-api-key", "value": "{{apiKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"panitia\",\n  \"password\": \"ISI_PASSWORD_PANITIA\"\n}"
+        },
+        "url": "{{baseUrl}}/login"
+      }
+    },
+    {
+      "name": "TC02 GraphQL - Query events + organisasi",
       "event": [
         {
           "listen": "test",
@@ -30,13 +63,13 @@
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\"query\": \"{ events { id nama_event tanggal lokasi_kota organisasi { nama } } }\"}"
+          "raw": "{\"query\": \"{ events { id nama_event tanggal lokasi_kota organisasi_id } }\"}"
         },
         "url": "{{baseUrl}}/graphql"
       }
     },
     {
-      "name": "TC02 GET v2 events",
+      "name": "TC03 GET v2 events",
       "event": [
         {
           "listen": "test",
@@ -63,7 +96,7 @@
       }
     },
     {
-      "name": "TC03 GraphQL - Event by ID",
+      "name": "TC04 GraphQL - Event by ID",
       "event": [
         {
           "listen": "test",
@@ -91,7 +124,7 @@
       }
     },
     {
-      "name": "TC04 GraphQL - Event tidak ada (null)",
+      "name": "TC05 GraphQL - Event tidak ada (null)",
       "event": [
         {
           "listen": "test",
@@ -117,7 +150,52 @@
       }
     },
     {
-      "name": "TC05 GET v1 event 404 (negatif)",
+      "name": "TC06 Login tanpa API key 401 (negatif)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Tanpa API key ditolak: 401\", () => pm.response.to.have.status(401));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"panitia\",\n  \"password\": \"ISI_PASSWORD_PANITIA\"\n}"
+        },
+        "url": "{{baseUrl}}/login"
+      }
+    },
+    {
+      "name": "TC07 DELETE event dengan role panitia 403 (negatif)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Role panitia dilarang hapus: 403\", () => pm.response.to.have.status(403));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "x-api-key", "value": "{{apiKey}}" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{baseUrl}}/v1/events?id={{eventId}}"
+      }
+    },
+    {
+      "name": "TC08 GET v1 event 404 (negatif)",
       "event": [
         {
           "listen": "test",
@@ -135,7 +213,7 @@
       }
     },
     {
-      "name": "TC06 POST v1 event 400 tanpa lokasi (negatif)",
+      "name": "TC09 POST v1 event 400 tanpa lokasi (negatif)",
       "event": [
         {
           "listen": "test",
@@ -149,7 +227,11 @@
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-api-key", "value": "{{apiKey}}" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"nama_event\": \"Tes tanpa lokasi\",\n  \"tanggal\": \"2026-12-20\"\n}"
