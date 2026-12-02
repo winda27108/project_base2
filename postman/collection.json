@@ -78,7 +78,7 @@
               "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"Ada pagination dan data\", () => {",
               "  const json = pm.response.json();",
-              "  pm.expect(json).to.have.property(\"pagination\");",
+              "  pm.expect(json.meta).to.have.property(\"pagination\");",
               "  pm.expect(json.data).to.be.an(\"array\");",
               "});",
               "const json = pm.response.json();",
