@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Untad — Agenda Kegiatan Fakultas Teknik</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#" class="brand" id="brand-link">
+        <span class="brand-dot"></span>
+        Event Untad
+      </a>
+      <div class="auth-area">
+        <span id="user-badge" class="user-badge hidden"></span>
+        <button type="button" id="auth-btn" class="btn btn-primary">Masuk</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container app-shell">
+    <aside class="sidebar" aria-label="Menu utama">
+      <div class="sidebar-label">Menu</div>
+      <div class="tab-bar" role="tablist" aria-label="Kategori konten">
+        <button type="button" class="tab-btn active" data-tab="events" role="tab" aria-selected="true">Semua Event</button>
+        <button type="button" class="tab-btn" data-tab="organisasi" role="tab" aria-selected="false">Organisasi</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section class="hero">
+        <div class="hero-content">
+          <h1>Agenda Kegiatan Fakultas Teknik</h1>
+          <p class="subtitle">Pantau jadwal himpunan, lokasi kegiatan, dan prakiraan cuaca sebelum berangkat.</p>
+        </div>
+      </section>
+
+    <!-- Tab: Semua Event -->
+    <section id="tab-events" class="tab-panel">
+      <div class="toolbar">
+        <div class="filters">
+          <input type="search" id="search-input" class="input" placeholder="Cari nama event atau kota..." aria-label="Cari event">
+          <select id="org-filter" class="input" aria-label="Filter organisasi">
+            <option value="">Semua organisasi</option>
+          </select>
+        </div>
+        <button type="button" id="add-event-btn" class="btn btn-primary hidden">+ Tambah Event</button>
+      </div>
+
+      <div id="events-grid" class="card-grid"></div>
+      <div id="events-empty" class="empty-state hidden">
+        <p>Belum ada event yang sesuai dengan pencarian.</p>
+      </div>
+
+      <div id="pagination" class="pagination hidden">
+        <button type="button" id="prev-page" class="btn btn-outline">Sebelumnya</button>
+        <span id="page-info" class="page-info">1 / 1</span>
+        <button type="button" id="next-page" class="btn btn-outline">Berikutnya</button>
+      </div>
+    </section>
+
+    <!-- Tab: Organisasi -->
+    <section id="tab-organisasi" class="tab-panel hidden">
+      <div class="toolbar">
+        <h2 class="section-title">Daftar Himpunan &amp; Organisasi</h2>
+        <button type="button" id="add-org-btn" class="btn btn-primary hidden">+ Tambah Organisasi</button>
+      </div>
+      <div id="org-grid" class="card-grid"></div>
+      <div id="org-empty" class="empty-state hidden">
+        <p>Belum ada data organisasi.</p>
+      </div>
+    </section>
+    </main>
+  </div>
+
+  <!-- Floating Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modal Login -->
+  <div id="login-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <div class="modal-backdrop" data-close="login-modal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="login-title">Masuk Pengelola</h2>
+        <button type="button" class="modal-close" data-close="login-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <p class="modal-desc">Masuk sebagai admin atau panitia untuk mengelola jadwal event.</p>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" class="input" required autocomplete="username" placeholder="Masukkan username">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" class="input" required autocomplete="current-password" placeholder="Masukkan password">
+        </div>
+        <p id="login-error" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="login-modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Ubah Event -->
+  <div id="event-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="modal-backdrop" data-close="event-modal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="event-modal-title">Tambah Event</h2>
+        <button type="button" class="modal-close" data-close="event-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="event-form">
+        <input type="hidden" id="event-id">
+        <div class="form-group">
+          <label for="event-judul">Nama Event</label>
+          <input type="text" id="event-judul" class="input" required placeholder="Contoh: Seminar Teknologi AI">
+        </div>
+        <div class="form-group">
+          <label for="event-kota">Kota Lokasi</label>
+          <input type="text" id="event-kota" class="input" required placeholder="Contoh: Palu">
+        </div>
+        <div class="form-group">
+          <label for="event-tanggal">Tanggal</label>
+          <input type="date" id="event-tanggal" class="input" required>
+        </div>
+        <div class="form-group">
+          <label for="event-org">Organisasi</label>
+          <select id="event-org" class="input">
+            <option value="">Pilih organisasi (opsional)</option>
+          </select>
+        </div>
+        <p id="event-error" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="event-modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Ubah Organisasi -->
+  <div id="org-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="org-modal-title">
+    <div class="modal-backdrop" data-close="org-modal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="org-modal-title">Tambah Organisasi</h2>
+        <button type="button" class="modal-close" data-close="org-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="org-form">
+        <input type="hidden" id="org-id">
+        <div class="form-group">
+          <label for="org-nama">Nama Organisasi</label>
+          <input type="text" id="org-nama" class="input" required placeholder="Contoh: Himpunan Mahasiswa Teknik Informatika">
+        </div>
+        <div class="form-group">
+          <label for="org-jurusan">Jurusan / Fakultas</label>
+          <input type="text" id="org-jurusan" class="input" required placeholder="Contoh: Teknik Informatika">
+        </div>
+        <p id="org-error" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="org-modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan organisasi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-backdrop" data-close="confirm-modal"></div>
+    <div class="modal-box modal-box-sm">
+      <div class="modal-header">
+        <h2 id="confirm-title">Konfirmasi Hapus</h2>
+        <button type="button" class="modal-close" data-close="confirm-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <p id="confirm-message" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" data-close="confirm-modal">Batal</button>
+        <button type="button" id="confirm-yes-btn" class="btn btn-danger-solid">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

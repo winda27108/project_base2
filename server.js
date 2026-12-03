@@ -11,6 +11,8 @@ console.log("====================================");
 const http = require("http");
 const https = require("https");
 const url = require("url");
+const fs = require("fs");
+const path = require("path");
 const config = require("./src/config");
 
 const { getForecast } = require("./src/external/openWeather");
@@ -140,6 +142,32 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
+
+  // Layani file statis frontend dari folder public/
+  if (method === "GET" && (pathname === "/" || pathname === "/styles.css" || pathname === "/app.js")) {
+    const fileName = pathname === "/" ? "index.html" : pathname.slice(1);
+    const filePath = path.join(__dirname, "public", fileName);
+    const ext = path.extname(filePath);
+    const mimeTypes = {
+      ".html": "text/html; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".js": "application/javascript; charset=utf-8"
+    };
+
+    if (fs.existsSync(filePath)) {
+      const contentType = mimeTypes[ext] || "text/plain";
+      if (pathname === "/app.js") {
+        const content = fs.readFileSync(filePath, "utf8")
+          .replace("__API_KEY__", process.env.API_KEY || config.API_KEY || "");
+        res.writeHead(200, { "Content-Type": contentType });
+        res.end(content);
+        return;
+      }
+      res.writeHead(200, { "Content-Type": contentType });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+  }
 
   res.setHeader("Content-Type", "application/json");
 
