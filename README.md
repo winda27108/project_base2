@@ -39,6 +39,9 @@ API agenda kegiatan himpunan/jurusan Fakultas Teknik Universitas Tadulako, dilen
    node server.js
    ```
 5. Server berjalan di http://localhost:3000
+   ```
+6. Buka http://localhost:3000/ di browser untuk memakai tampilan web.
+   ```
 
 ## Keamanan
 - Header `x-api-key` berisi nilai `API_KEY` dari `.env`.
@@ -56,13 +59,22 @@ API agenda kegiatan himpunan/jurusan Fakultas Teknik Universitas Tadulako, dilen
 | GET | `/v2/organisasi` | Daftar organisasi |
 | POST | `/graphql` | Query dan mutation GraphQL |
 
+## Tampilan web
+Tampilan web sederhana (HTML, CSS, JavaScript) ada di folder `public/` dan dilayani langsung oleh server.
+
+1. Jalankan server dengan `node server.js`.
+2. Buka http://localhost:3000/ di browser.
+3. Login dengan akun `admin` atau `panitia`.
+
+Tampilan ini memakai API `/v2`. API key dibaca server dari `.env` dan disisipkan otomatis, jadi tidak perlu diisi di halaman.
+
 ## Versioning
 `/v1` ditandai deprecated dengan header `Deprecation` dan `Sunset`. Gunakan `/v2`. Rancangan perbedaan versi ada di `docs/versioning.md`.
 
 ## Dokumentasi dan pengujian
 - Dokumentasi API: `openapi.yaml` (buka di https://editor.swagger.io).
 - Pengujian: koleksi Postman ada di folder `postman`, dijalankan lewat Collection Runner.
-- Client console: `node client.js`.
+- Client console: `node client.js`. Tampilan web: lihat bagian "Tampilan web".
 
 ## Alur Git
 Setiap fitur dikerjakan di branch sendiri, lalu digabung ke `main` lewat Pull Request.
